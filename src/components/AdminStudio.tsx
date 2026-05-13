@@ -14,6 +14,21 @@ function categoryLabel(category: BookCategory) {
   return categoryOptions.find((option) => option.value === category)?.label ?? '학년 작품'
 }
 
+function fileToDataUrl(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result)
+        return
+      }
+      reject(new Error('이미지를 읽지 못했습니다.'))
+    }
+    reader.onerror = () => reject(new Error('이미지를 읽지 못했습니다.'))
+    reader.readAsDataURL(file)
+  })
+}
+
 function createTitleFromSource(category: BookCategory, creatorUrl: string) {
   try {
     const url = new URL(creatorUrl)
@@ -60,7 +75,7 @@ export default function AdminStudio() {
     if (!supabase) return
 
     const { data, error } = await supabase
-      .from('books')
+      .from('camellia_books')
       .select('*')
       .order('category', { ascending: true })
       .order('sort_order', { ascending: true })
@@ -176,22 +191,6 @@ export default function AdminStudio() {
     setStatus('선택한 게시물을 수정 중입니다.')
   }
 
-  async function uploadThumbnail(file: File) {
-    if (!supabase) throw new Error('Supabase unavailable')
-
-    const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, '-')
-    const path = `thumbnails/${Date.now()}-${safeName}`
-    const { error } = await supabase.storage.from('thumbnails').upload(path, file, {
-      cacheControl: '3600',
-      upsert: false,
-    })
-
-    if (error) throw error
-
-    const { data } = supabase.storage.from('thumbnails').getPublicUrl(path)
-    return data.publicUrl
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase) return
@@ -205,7 +204,7 @@ export default function AdminStudio() {
     setStatus(editingId ? '게시물을 수정하는 중입니다...' : '새 게시물을 올리는 중입니다...')
 
     try {
-      const uploadedCoverUrl = thumbnailFile ? await uploadThumbnail(thumbnailFile) : draft.cover_url || null
+      const uploadedCoverUrl = thumbnailFile ? await fileToDataUrl(thumbnailFile) : draft.cover_url || null
       const title = createTitleFromSource(draft.category, draft.creator_url)
       const label = categoryLabel(draft.category)
       const nextSortOrder =
@@ -245,8 +244,8 @@ export default function AdminStudio() {
         : payload
 
       const query = editingId
-        ? supabase.from('books').update(normalizedPayload).eq('id', editingId)
-        : supabase.from('books').insert(normalizedPayload)
+        ? supabase.from('camellia_books').update(normalizedPayload).eq('id', editingId)
+        : supabase.from('camellia_books').insert(normalizedPayload)
 
       const { error } = await query
 
@@ -262,7 +261,7 @@ export default function AdminStudio() {
       await loadBooks()
     } catch (error) {
       const message = error instanceof Error ? error.message : '알 수 없는 오류'
-      setStatus(`썸네일 업로드에 실패했습니다: ${message}`)
+      setStatus(`썸네일 처리에 실패했습니다: ${message}`)
       setSubmitting(false)
     }
   }
@@ -272,7 +271,7 @@ export default function AdminStudio() {
     const confirmed = window.confirm('이 게시물을 삭제할까요?')
     if (!confirmed) return
 
-    const { error } = await supabase.from('books').delete().eq('id', id)
+    const { error } = await supabase.from('camellia_books').delete().eq('id', id)
     if (error) {
       setStatus('삭제에 실패했습니다.')
       return

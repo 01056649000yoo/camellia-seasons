@@ -188,7 +188,7 @@ export default function GalleryHome() {
       }
 
       const { data, error: queryError } = await supabase
-        .from('books')
+        .from('camellia_books')
         .select('*')
         .order('featured', { ascending: false })
         .order('sort_order', { ascending: true })

@@ -1,4 +1,4 @@
-create table if not exists public.books (
+create table if not exists public.camellia_books (
   id uuid primary key default gen_random_uuid(),
   category text not null default 'grade',
   title text not null,
@@ -19,33 +19,31 @@ create table if not exists public.admin_users (
   created_at timestamptz not null default now()
 );
 
-alter table public.books add column if not exists category text not null default 'grade';
-
 insert into storage.buckets (id, name, public)
 values ('thumbnails', 'thumbnails', true)
 on conflict (id) do nothing;
 
-alter table public.books enable row level security;
+alter table public.camellia_books enable row level security;
 alter table public.admin_users enable row level security;
 
-drop policy if exists "books are publicly viewable" on public.books;
-create policy "books are publicly viewable"
-  on public.books
+drop policy if exists "camellia books are publicly viewable" on public.camellia_books;
+create policy "camellia books are publicly viewable"
+  on public.camellia_books
   for select
   using (true);
 
-drop policy if exists "admins can insert books" on public.books;
-create policy "admins can insert books"
-  on public.books
+drop policy if exists "admins can insert camellia books" on public.camellia_books;
+create policy "admins can insert camellia books"
+  on public.camellia_books
   for insert
   to authenticated
   with check (exists (
     select 1 from public.admin_users where admin_users.user_id = auth.uid()
   ));
 
-drop policy if exists "admins can update books" on public.books;
-create policy "admins can update books"
-  on public.books
+drop policy if exists "admins can update camellia books" on public.camellia_books;
+create policy "admins can update camellia books"
+  on public.camellia_books
   for update
   to authenticated
   using (exists (
@@ -55,9 +53,9 @@ create policy "admins can update books"
     select 1 from public.admin_users where admin_users.user_id = auth.uid()
   ));
 
-drop policy if exists "admins can delete books" on public.books;
-create policy "admins can delete books"
-  on public.books
+drop policy if exists "admins can delete camellia books" on public.camellia_books;
+create policy "admins can delete camellia books"
+  on public.camellia_books
   for delete
   to authenticated
   using (exists (
@@ -70,51 +68,3 @@ create policy "users can read their admin row"
   for select
   to authenticated
   using (user_id = auth.uid());
-
-drop policy if exists "public can read thumbnails" on storage.objects;
-create policy "public can read thumbnails"
-  on storage.objects
-  for select
-  using (bucket_id = 'thumbnails');
-
-drop policy if exists "admins can upload thumbnails" on storage.objects;
-create policy "admins can upload thumbnails"
-  on storage.objects
-  for insert
-  to authenticated
-  with check (
-    bucket_id = 'thumbnails'
-    and exists (
-      select 1 from public.admin_users where admin_users.user_id = auth.uid()
-    )
-  );
-
-drop policy if exists "admins can update thumbnails" on storage.objects;
-create policy "admins can update thumbnails"
-  on storage.objects
-  for update
-  to authenticated
-  using (
-    bucket_id = 'thumbnails'
-    and exists (
-      select 1 from public.admin_users where admin_users.user_id = auth.uid()
-    )
-  )
-  with check (
-    bucket_id = 'thumbnails'
-    and exists (
-      select 1 from public.admin_users where admin_users.user_id = auth.uid()
-    )
-  );
-
-drop policy if exists "admins can delete thumbnails" on storage.objects;
-create policy "admins can delete thumbnails"
-  on storage.objects
-  for delete
-  to authenticated
-  using (
-    bucket_id = 'thumbnails'
-    and exists (
-      select 1 from public.admin_users where admin_users.user_id = auth.uid()
-    )
-  );
