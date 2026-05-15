@@ -185,6 +185,7 @@ export default function AdminStudio() {
     setThumbnailFile(null)
     setDraft({
       category: book.category,
+      description: book.description ?? '',
       creator_url: book.creator_url,
       cover_url: book.cover_url ?? '',
     })
@@ -220,7 +221,7 @@ export default function AdminStudio() {
         subtitle: label,
         author_name: '관리자 등록',
         grade_label: label,
-        description: null,
+        description: draft.description.trim() || null,
         creator_url: draft.creator_url.trim(),
         embed_code: null,
         cover_url: uploadedCoverUrl,
@@ -370,6 +371,17 @@ export default function AdminStudio() {
                   required
                   placeholder="https://read.bookcreator.com/..."
                   className="mt-2 w-full rounded-2xl border border-[#e6d6bf] bg-white px-4 py-3 outline-none transition focus:border-[#cf8b6b] focus:bg-white"
+                />
+              </label>
+
+              <label className="block text-sm text-[#6b5645]">
+                짧은 설명
+                <textarea
+                  value={draft.description}
+                  onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))}
+                  rows={3}
+                  placeholder="책 커버 아래에 보일 간단한 설명을 입력하세요."
+                  className="mt-2 w-full rounded-[20px] border border-[#e6d6bf] bg-white px-4 py-3 outline-none transition focus:border-[#cf8b6b] focus:bg-white"
                 />
               </label>
 

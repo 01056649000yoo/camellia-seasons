@@ -18,12 +18,14 @@ export interface BookRecord {
 
 export interface BookDraft {
   category: BookCategory
+  description: string
   creator_url: string
   cover_url: string
 }
 
 export const emptyDraft: BookDraft = {
   category: 'grade',
+  description: '',
   creator_url: '',
   cover_url: '',
 }

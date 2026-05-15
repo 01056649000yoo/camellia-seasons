@@ -157,6 +157,11 @@ function BookCard({ book, index }: { book: BookRecord; index: number }) {
       </div>
 
       <div className="mt-3 flex w-full flex-1 flex-col justify-end">
+        {book.description ? (
+          <p className="mb-3 line-clamp-2 text-center text-sm leading-6 text-[#6d5948]">
+            {book.description}
+          </p>
+        ) : null}
         <div className="flex justify-center">
           {book.featured && !imageOnlyCard ? <span className="sr-only">추천 작품</span> : null}
           <div className="flex justify-center">
