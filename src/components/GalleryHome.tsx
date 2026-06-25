@@ -300,12 +300,13 @@ export default function GalleryHome() {
               </div>
             </div>
 
-            <nav className="grid gap-3 rounded-[24px] border border-[#efe1cf] bg-[#fff9f1] p-3 text-sm font-semibold text-[#7a624d] sm:grid-cols-2 lg:grid-cols-5">
+            <nav className="grid gap-3 rounded-[24px] border border-[#efe1cf] bg-[#fff9f1] p-3 text-sm font-semibold text-[#7a624d] sm:grid-cols-2 lg:grid-cols-6">
               {[
                 ['홈', '#top'],
                 ['동백사계', '#camellia-seasons'],
                 ['학년 작품', '#grade-books'],
                 ['쓰담쓰담 동아리 작품', '#club-books'],
+                ['방명록', '#guestbook'],
                 ['관리자', '/admin'],
               ].map(([label, href]) => (
                 <a key={label} href={href} className="rounded-2xl px-4 py-3 text-center transition hover:bg-white hover:text-[#c86852]">
