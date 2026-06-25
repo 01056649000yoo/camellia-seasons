@@ -29,3 +29,12 @@ export const emptyDraft: BookDraft = {
   creator_url: '',
   cover_url: '',
 }
+
+export interface GuestbookEntry {
+  id: string
+  name: string
+  message: string
+  approved: boolean
+  created_at: string
+  approved_at: string | null
+}

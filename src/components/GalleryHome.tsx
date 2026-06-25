@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { hasSupabaseEnv, supabase } from '@/lib/supabase'
 import type { BookRecord } from '@/lib/types'
+import Guestbook from './Guestbook'
 
 const palette = [
   'linear-gradient(180deg, #f8c8c5 0%, #ef9f98 100%)',
@@ -402,6 +403,8 @@ export default function GalleryHome() {
           ) : null}
         </div>
       </section>
+
+      <Guestbook />
     </main>
   )
 }

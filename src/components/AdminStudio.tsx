@@ -2,7 +2,7 @@
 
 import { ChangeEvent, FormEvent, useEffect, useId, useState } from 'react'
 import { hasSupabaseEnv, supabase } from '@/lib/supabase'
-import { emptyDraft, type BookCategory, type BookDraft, type BookRecord } from '@/lib/types'
+import { emptyDraft, type BookCategory, type BookDraft, type BookRecord, type GuestbookEntry } from '@/lib/types'
 
 const categoryOptions: Array<{ value: BookCategory; label: string }> = [
   { value: 'camellia-seasons', label: '동백사계' },
@@ -65,6 +65,9 @@ export default function AdminStudio() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null)
   const [books, setBooks] = useState<BookRecord[]>([])
+  const [guestbookEntries, setGuestbookEntries] = useState<GuestbookEntry[]>([])
+  const [guestbookFilter, setGuestbookFilter] = useState<'pending' | 'approved' | 'all'>('pending')
+  const [guestbookBusyId, setGuestbookBusyId] = useState<string | null>(null)
   const fileInputId = useId()
 
   const camelliaCount = books.filter((book) => book.category === 'camellia-seasons').length
@@ -87,6 +90,47 @@ export default function AdminStudio() {
     }
 
     setBooks(data ?? [])
+  }
+
+  async function loadGuestbook() {
+    if (!supabase) return
+    const { data, error } = await supabase
+      .from('guestbook_entries')
+      .select('id, name, message, approved, created_at, approved_at')
+      .order('created_at', { ascending: false })
+      .limit(200)
+    if (error) {
+      setStatus('방명록을 불러오지 못했습니다.')
+      return
+    }
+    setGuestbookEntries((data ?? []) as GuestbookEntry[])
+  }
+
+  async function handleApproveEntry(id: string) {
+    if (!supabase) return
+    setGuestbookBusyId(id)
+    const { error } = await supabase.rpc('approve_guestbook_entry', { p_id: id })
+    setGuestbookBusyId(null)
+    if (error) {
+      setStatus(`승인에 실패했습니다: ${error.message}`)
+      return
+    }
+    setStatus('방명록을 승인했습니다.')
+    await loadGuestbook()
+  }
+
+  async function handleDeleteEntry(id: string) {
+    if (!supabase) return
+    if (!window.confirm('이 방명록을 삭제할까요?')) return
+    setGuestbookBusyId(id)
+    const { error } = await supabase.from('guestbook_entries').delete().eq('id', id)
+    setGuestbookBusyId(null)
+    if (error) {
+      setStatus(`삭제에 실패했습니다: ${error.message}`)
+      return
+    }
+    setStatus('방명록을 삭제했습니다.')
+    await loadGuestbook()
   }
 
   useEffect(() => {
@@ -116,7 +160,7 @@ export default function AdminStudio() {
       setIsAdmin(allowed)
       setEmail(session.user.email ?? '')
       if (allowed) {
-        await loadBooks()
+        await Promise.all([loadBooks(), loadGuestbook()])
       } else {
         setStatus('이 계정은 관리자 권한이 없습니다.')
       }
@@ -155,7 +199,7 @@ export default function AdminStudio() {
     }
 
     setStatus('관리자 스튜디오에 입장했습니다.')
-    await loadBooks()
+    await Promise.all([loadBooks(), loadGuestbook()])
   }
 
   async function handleLogout() {
@@ -164,6 +208,7 @@ export default function AdminStudio() {
     await supabase.auth.signOut()
     setIsAdmin(false)
     setBooks([])
+    setGuestbookEntries([])
     setEditingId(null)
     setThumbnailFile(null)
     setDraft(emptyDraft)
@@ -461,6 +506,86 @@ export default function AdminStudio() {
             </div>
           </section>
         </div>
+
+        <section className="mt-8 rounded-[28px] border border-[#efe0ca] bg-white p-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="font-['Nanum_Myeongjo'] text-2xl font-extrabold text-[#3b2c20]">방명록 모더레이션</h2>
+              <p className="mt-2 text-sm text-[#7a6655]">승인한 글만 외부에 공개됩니다. 이름과 내용을 모두 확인 후 승인하세요.</p>
+            </div>
+            <div className="flex gap-2">
+              {(['pending', 'approved', 'all'] as const).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setGuestbookFilter(key)}
+                  className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
+                    guestbookFilter === key
+                      ? 'border-[#cf8b6b] bg-[#fff4ec] text-[#b85e45]'
+                      : 'border-[#e6d6bf] bg-white text-[#6d5848] hover:bg-[#fff8ee]'
+                  }`}
+                >
+                  {key === 'pending' ? '대기중' : key === 'approved' ? '승인됨' : '전체'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-6 space-y-3">
+            {(() => {
+              const filtered = guestbookEntries.filter((entry) =>
+                guestbookFilter === 'all'
+                  ? true
+                  : guestbookFilter === 'pending'
+                    ? !entry.approved
+                    : entry.approved,
+              )
+              if (filtered.length === 0) {
+                return (
+                  <div className="rounded-[20px] border border-dashed border-[#e6d6bf] bg-[#fffaf4] px-5 py-10 text-center text-sm text-[#8a735f]">
+                    {guestbookFilter === 'pending' ? '승인 대기 중인 글이 없습니다.' : '표시할 글이 없습니다.'}
+                  </div>
+                )
+              }
+              return filtered.map((entry) => (
+                <article key={entry.id} className="rounded-[20px] border border-[#efe0ca] bg-[#fffaf4] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <p className="font-semibold text-[#3b2c20]">{entry.name}</p>
+                      <span
+                        className={`rounded-full px-3 py-0.5 text-xs font-semibold ${
+                          entry.approved ? 'bg-[#eef7eb] text-[#49663a]' : 'bg-[#fff1df] text-[#b06e3e]'
+                        }`}
+                      >
+                        {entry.approved ? '공개됨' : '대기중'}
+                      </span>
+                    </div>
+                    <span className="text-xs text-[#a8917a]">{new Date(entry.created_at).toLocaleString('ko-KR')}</span>
+                  </div>
+                  <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-[#5f4d3e]">{entry.message}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {!entry.approved ? (
+                      <button
+                        onClick={() => handleApproveEntry(entry.id)}
+                        disabled={guestbookBusyId === entry.id}
+                        className="rounded-full bg-[#5f8a46] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#4b7136] disabled:cursor-not-allowed disabled:bg-[#aac19a]"
+                      >
+                        {guestbookBusyId === entry.id ? '처리 중...' : '승인'}
+                      </button>
+                    ) : null}
+                    <button
+                      onClick={() => handleDeleteEntry(entry.id)}
+                      disabled={guestbookBusyId === entry.id}
+                      className="rounded-full bg-[#c86954] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#b05442] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      삭제
+                    </button>
+                  </div>
+                </article>
+              ))
+            })()}
+          </div>
+        </section>
       </div>
     </main>
   )
