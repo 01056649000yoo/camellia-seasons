@@ -26,6 +26,7 @@ export default function Guestbook() {
   const [submitting, setSubmitting] = useState(false)
   const [notice, setNotice] = useState('')
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [isAdmin, setIsAdmin] = useState(false)
 
   async function loadEntries() {
     if (!supabase) {
@@ -44,6 +45,38 @@ export default function Guestbook() {
 
   useEffect(() => {
     loadEntries()
+  }, [])
+
+  useEffect(() => {
+    if (!supabase) return
+    let active = true
+
+    async function refreshAdminFlag(userId: string | null) {
+      if (!supabase) return
+      if (!userId) {
+        if (active) setIsAdmin(false)
+        return
+      }
+      const { data } = await supabase
+        .from('admin_users')
+        .select('user_id')
+        .eq('user_id', userId)
+        .maybeSingle()
+      if (active) setIsAdmin(Boolean(data))
+    }
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      refreshAdminFlag(session?.user.id ?? null)
+    })
+
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+      refreshAdminFlag(session?.user.id ?? null)
+    })
+
+    return () => {
+      active = false
+      subscription.subscription.unsubscribe()
+    }
   }, [])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -81,6 +114,19 @@ export default function Guestbook() {
     setMessage('')
     setPassword('')
     setNotice('관리자 승인 후 공개됩니다. 따뜻한 말씀 감사합니다.')
+  }
+
+  async function handleAdminDelete(entry: GuestbookEntry) {
+    if (!supabase) return
+    if (!window.confirm(`관리자 권한으로 "${entry.name}"님의 글을 삭제할까요?`)) return
+    setDeletingId(entry.id)
+    const { error } = await supabase.from('guestbook_entries').delete().eq('id', entry.id)
+    setDeletingId(null)
+    if (error) {
+      window.alert(`삭제에 실패했습니다: ${error.message}`)
+      return
+    }
+    setEntries((current) => current.filter((e) => e.id !== entry.id))
   }
 
   async function handleSelfDelete(entry: GuestbookEntry) {
@@ -204,7 +250,16 @@ export default function Guestbook() {
                       <span className="text-xs text-[#a8917a]">{formatDate(entry.created_at)}</span>
                     </div>
                     <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-[#5f4d3e]">{entry.message}</p>
-                    <div className="mt-2 flex justify-end">
+                    <div className="mt-2 flex justify-end gap-3">
+                      {isAdmin ? (
+                        <button
+                          onClick={() => handleAdminDelete(entry)}
+                          disabled={deletingId === entry.id}
+                          className="text-xs font-semibold text-[#b25645] underline underline-offset-4 transition hover:text-[#8c3f2f] disabled:opacity-60"
+                        >
+                          {deletingId === entry.id ? '삭제 중...' : '관리자 삭제'}
+                        </button>
+                      ) : null}
                       <button
                         onClick={() => handleSelfDelete(entry)}
                         disabled={deletingId === entry.id}
